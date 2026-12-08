@@ -1,3 +1,10 @@
+"""Dubins-path geometry helpers.
+
+Provides ``wrap_angle``, the ``Pose``, ``Circle`` and ``ArenaSettings``
+dataclasses, and the ``advance_dubins`` and ``segment_distance`` helpers
+used by the Dubins environment.
+"""
+
 from __future__ import annotations
 
 import math
@@ -7,11 +14,24 @@ from ..config import ConfigurationError, require_integer, require_positive
 
 
 def wrap_angle(angle: float) -> float:
-    return (angle + math.pi) % math.tau - math.pi
+        """Wrap an angle in radians into the range [-pi, pi).
+
+    >>> import math
+    >>> wrap_angle(0.0)
+    0.0
+    >>> round(wrap_angle(3 * math.pi / 2), 4)
+    -1.5708
+    """
+        return (angle + math.pi) % math.tau - math.pi
 
 
 @dataclass(frozen=True)
 class Pose:
+    """A 2D position with a heading angle in radians.
+
+    >>> Pose(1.0, 2.0, 0.5).to_list()
+    [1.0, 2.0, 0.5]
+    """
     position_x: float
     position_y: float
     heading: float
@@ -25,6 +45,11 @@ class Pose:
 
     @classmethod
     def from_list(cls, values) -> Pose:
+        """Build a Pose from ``[x, y, heading]``; the heading is wrapped.
+
+        >>> Pose.from_list([1, 2, 0])
+        Pose(position_x=1.0, position_y=2.0, heading=0.0)
+        """
         if not isinstance(values, (list, tuple)) or len(values) != 3:
             raise ConfigurationError('Pose must contain position_x, position_y, and heading')
         return cls(float(values[0]), float(values[1]), wrap_angle(float(values[2])))
@@ -32,6 +57,13 @@ class Pose:
 
 @dataclass(frozen=True)
 class Circle:
+    """A circle defined by its center and a positive radius.
+
+    >>> Circle(0.0, 0.0, 1.0).to_list()
+    [0.0, 0.0, 1.0]
+    """
+    
+    
     center_x: float
     center_y: float
     radius: float
@@ -46,6 +78,22 @@ class Circle:
 
 @dataclass(frozen=True)
 class ArenaSettings:
+    """Settings for a rectangular arena with circular obstacles.
+
+    ``bounds`` is ``(min_x, max_x, min_y, max_y)``. Robots must stay
+    inside the bounds shrunk by ``robot_radius``.
+
+    >>> settings = ArenaSettings(
+    ...     bounds=(0.0, 10.0, 0.0, 10.0), dt=0.1, max_steps=100, speed=1.0,
+    ...     turn_rate=1.0, robot_radius=0.5, goal_radius=0.5,
+    ...     collision_substeps=2, process_turn_noise_std=0.0, obstacles=())
+    >>> settings.inside(Pose(5.0, 5.0, 0.0))
+    True
+    >>> settings.inside(Pose(0.2, 5.0, 0.0))
+    False
+    """
+    
+    
     bounds: tuple[float, float, float, float]
     dt: float
     max_steps: int
@@ -59,6 +107,18 @@ class ArenaSettings:
 
     @classmethod
     def from_dict(cls, config: dict) -> ArenaSettings:
+        
+        """Build validated settings from a config dictionary.
+
+        Raises ``ConfigurationError`` for bad bounds, noise or obstacles.
+
+        >>> config = {'bounds': [0, 10, 0, 10], 'dt': 0.1, 'max_steps': 100,
+        ...           'speed': 1.0, 'turn_rate': 1.0, 'robot_radius': 0.5,
+        ...           'goal_radius': 0.5, 'collision_substeps': 2}
+        >>> ArenaSettings.from_dict(config).bounds
+        (0.0, 10.0, 0.0, 10.0)
+        """
+        
         bounds = config.get('bounds')
         if not isinstance(bounds, list) or len(bounds) != 4:
             raise ConfigurationError('arena.bounds must be [min_x, max_x, min_y, max_y]')
@@ -81,11 +141,22 @@ class ArenaSettings:
                    require_integer(config, 'collision_substeps', 1), noise, tuple(obstacles))
 
     def inside(self, pose: Pose) -> bool:
+        """Return True if the robot at ``pose`` is fully inside the arena bounds."""
         return (self.bounds[0] + self.robot_radius <= pose.position_x <= self.bounds[1] - self.robot_radius
                 and self.bounds[2] + self.robot_radius <= pose.position_y <= self.bounds[3] - self.robot_radius)
 
 
 def advance_dubins(pose: Pose, turn_rate: float, speed: float, dt: float) -> Pose:
+    """Move a Dubins robot forward for ``dt`` seconds and return the new Pose.
+
+    The robot moves at constant ``speed`` while turning at ``turn_rate``
+    (radians per second). Raises ``ValueError`` for non-finite inputs or
+    non-positive ``speed`` or ``dt``.
+
+    >>> advance_dubins(Pose(0.0, 0.0, 0.0), 0.0, 1.0, 1.0)
+    Pose(position_x=1.0, position_y=0.0, heading=0.0)
+    """
+    
     if not all(math.isfinite(value) for value in (turn_rate, speed, dt)) or dt <= 0 or speed <= 0:
         raise ValueError('Dubins speed and dt must be positive; inputs must be finite')
     half_turn = 0.5 * turn_rate * dt
@@ -98,6 +169,13 @@ def advance_dubins(pose: Pose, turn_rate: float, speed: float, dt: float) -> Pos
 
 def segment_distance(start: tuple[float, float], end: tuple[float, float],
                      point: tuple[float, float]) -> float:
+    
+    """Return the shortest distance from ``point`` to the segment ``start``-``end``.
+
+    >>> segment_distance((0.0, 0.0), (4.0, 0.0), (2.0, 1.0))
+    1.0
+    """
+    
     delta_x, delta_y = end[0] - start[0], end[1] - start[1]
     squared_length = delta_x**2 + delta_y**2
     fraction = ((point[0] - start[0]) * delta_x + (point[1] - start[1]) * delta_y) / squared_length if squared_length else 0.0
