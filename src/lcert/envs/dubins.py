@@ -14,7 +14,7 @@ from ..config import ConfigurationError, require_integer, require_positive
 
 
 def wrap_angle(angle: float) -> float:
-        """Wrap an angle in radians into the range [-pi, pi).
+    """Wrap an angle in radians into the range [-pi, pi).
 
     >>> import math
     >>> wrap_angle(0.0)
@@ -22,7 +22,7 @@ def wrap_angle(angle: float) -> float:
     >>> round(wrap_angle(3 * math.pi / 2), 4)
     -1.5708
     """
-        return (angle + math.pi) % math.tau - math.pi
+    return (angle + math.pi) % math.tau - math.pi
 
 
 @dataclass(frozen=True)
@@ -62,8 +62,8 @@ class Circle:
     >>> Circle(0.0, 0.0, 1.0).to_list()
     [0.0, 0.0, 1.0]
     """
-    
-    
+
+
     center_x: float
     center_y: float
     radius: float
@@ -92,8 +92,8 @@ class ArenaSettings:
     >>> settings.inside(Pose(0.2, 5.0, 0.0))
     False
     """
-    
-    
+
+
     bounds: tuple[float, float, float, float]
     dt: float
     max_steps: int
@@ -107,7 +107,7 @@ class ArenaSettings:
 
     @classmethod
     def from_dict(cls, config: dict) -> ArenaSettings:
-        
+
         """Build validated settings from a config dictionary.
 
         Raises ``ConfigurationError`` for bad bounds, noise or obstacles.
@@ -118,7 +118,7 @@ class ArenaSettings:
         >>> ArenaSettings.from_dict(config).bounds
         (0.0, 10.0, 0.0, 10.0)
         """
-        
+
         bounds = config.get('bounds')
         if not isinstance(bounds, list) or len(bounds) != 4:
             raise ConfigurationError('arena.bounds must be [min_x, max_x, min_y, max_y]')
@@ -156,7 +156,7 @@ def advance_dubins(pose: Pose, turn_rate: float, speed: float, dt: float) -> Pos
     >>> advance_dubins(Pose(0.0, 0.0, 0.0), 0.0, 1.0, 1.0)
     Pose(position_x=1.0, position_y=0.0, heading=0.0)
     """
-    
+
     if not all(math.isfinite(value) for value in (turn_rate, speed, dt)) or dt <= 0 or speed <= 0:
         raise ValueError('Dubins speed and dt must be positive; inputs must be finite')
     half_turn = 0.5 * turn_rate * dt
@@ -169,13 +169,13 @@ def advance_dubins(pose: Pose, turn_rate: float, speed: float, dt: float) -> Pos
 
 def segment_distance(start: tuple[float, float], end: tuple[float, float],
                      point: tuple[float, float]) -> float:
-    
+
     """Return the shortest distance from ``point`` to the segment ``start``-``end``.
 
     >>> segment_distance((0.0, 0.0), (4.0, 0.0), (2.0, 1.0))
     1.0
     """
-    
+
     delta_x, delta_y = end[0] - start[0], end[1] - start[1]
     squared_length = delta_x**2 + delta_y**2
     fraction = ((point[0] - start[0]) * delta_x + (point[1] - start[1]) * delta_y) / squared_length if squared_length else 0.0
